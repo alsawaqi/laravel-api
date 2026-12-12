@@ -2,36 +2,35 @@
 
 namespace App\Services;
 
+use GuzzleHttp\Client;
 use Pusher\PushNotifications\PushNotifications;
 
 class BeamsClient
 {
-    protected PushNotifications $client;
-
-    public function __construct()
+    /** @param list<string> $interests */
+    public function notifyOrderDevices(array $interests): void
     {
-        $this->client = new PushNotifications([
-            'instanceId' => 'e1944000-0a47-4005-9ac3-1f0480b9ae16',
-            'secretKey'  => '34F3C8B8F33EBBD64C40708F28AA2882B8CB225C820F430014AE8D9F5447E430',
-        ]);
-    }
+        if (! $interests) {
+            return;
+        }
 
-    // ⬇️ change `: array` to `: void`
-    public function notifyAdmins(string $title, string $body, array $data = []): void
-    {
-        $this->client->publishToInterests(
-            ['admins'],
-            [
+        $client = new PushNotifications([
+            'instanceId' => config('services.pusher_beams.instance_id'),
+            'secretKey' => config('services.pusher_beams.secret_key'),
+        ], new Client(['connect_timeout' => 2, 'timeout' => 4]));
+
+        foreach (array_chunk(array_unique($interests), PushNotifications::MAX_INTERESTS) as $batch) {
+            // The authenticated inbox supplies the details. Keep lock screens private.
+            $client->publishToInterests($batch, [
                 'web' => [
                     'notification' => [
-                        'title' => $title,
-                        'body'  => $body,
-                        'icon'  => 'https://avinaq.com/logonew1.jpg',
-                        'deep_link' => 'https://admin.avinaq.com/admin/orders/ordersplaced',
+                        'title' => 'New order',
+                        'body' => 'Open your admin notifications to view the order.',
+                        'icon' => 'https://admin.avinaq.com/logo.jpg',
+                        'deep_link' => 'https://admin.avinaq.com/admin',
                     ],
-                    'data' => $data,
                 ],
-            ]
-        );
+            ]);
+        }
     }
 }
