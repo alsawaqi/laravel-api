@@ -33,9 +33,7 @@ class OrderCreated implements ShouldBroadcast
 
     public function broadcastWith(): array
     {
-        return [
-            'order' => $this->order,
-            'notification' => $this->notification,
-        ];
+        // This channel is public. The admin client fetches its own authorized inbox.
+        return ['refresh' => true];
     }
 }

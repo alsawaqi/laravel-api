@@ -11,9 +11,7 @@ use App\Services\Checkout\PaymentGateway;
 use App\Services\Checkout\AmwalPaymentGateway;
 use App\Services\Payments\Amwal\AmwalSecureHash;
 use App\Services\Payments\Amwal\AmwalSmartBoxService;
-use App\Models\ConxDatabaseNotification;
 use Laravel\Sanctum\PersonalAccessToken;
-use App\Observers\ConxNotificationObserver;
 
 
 class AppServiceProvider extends ServiceProvider
@@ -48,7 +46,6 @@ class AppServiceProvider extends ServiceProvider
 
     $parser = JWTAuth::parser();
     $parser->addParser(new Cookies(true));
-    ConxDatabaseNotification::observe(ConxNotificationObserver::class);
      
     }
 }

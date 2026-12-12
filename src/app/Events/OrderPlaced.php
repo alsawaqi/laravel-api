@@ -44,10 +44,7 @@ class OrderPlaced implements ShouldBroadcastNow
      */
     public function broadcastWith(): array
     {
-        return [
-            'order_id'   => $this->orderId,
-            'order_code' => $this->orderCode,
-            'total'      => $this->total,
-        ];
+        // This channel is public. The admin client fetches its own authorized inbox.
+        return ['refresh' => true];
     }
 }

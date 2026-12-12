@@ -2,23 +2,34 @@
 
 namespace Tests\Unit\Payments\Amwal;
 
+use App\Events\OrderCreated;
+use App\Events\OrderPlaced;
 use App\Http\Controllers\AmwalNotificationController;
+use App\Services\BeamsClient;
 use App\Services\Payments\Amwal\AmwalPaymentException;
 use App\Services\Payments\Amwal\AmwalPaymentProcessor;
 use App\Services\Payments\Amwal\AmwalSecureHash;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
+use Tests\Unit\Notifications\CreatesOrderAudience;
 
 class AmwalPaymentProcessorTest extends TestCase
 {
+    use CreatesOrderAudience;
+
     private const KEY = '00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF';
+
     private const MERCHANT_ID = '48804';
+
     private const TERMINAL_ID = '113176';
 
     private AmwalSecureHash $hash;
+
     private AmwalPaymentProcessor $processor;
 
     protected function setUp(): void
@@ -126,6 +137,42 @@ class AmwalPaymentProcessorTest extends TestCase
         $this->assertSame('pending', DB::table('Orders_Placed_T')->value('Payment_Status'));
         $this->assertSame('pending', DB::table('Payment_Gateway_Attempts_T')->value('Status'));
         $this->assertSame(0, DB::table('Payment_Gateway_Events_T')->count());
+    }
+
+    public function test_first_paid_callback_notifies_each_eligible_admin_once_even_when_replayed(): void
+    {
+        Event::fake([OrderPlaced::class, OrderCreated::class]);
+        Mail::fake();
+        $this->spy(BeamsClient::class);
+        $this->createNotificationsSchema();
+        $this->createOrderAudience();
+        // The paid-order path also reads the vendor sale before alerting admins.
+        Schema::table('Orders_Placed_Vendors_T', function (Blueprint $table) {
+            $table->unsignedBigInteger('Vendor_Id')->default(9);
+            $table->string('Vendor_Order_Code')->default('V-TEST');
+            $table->decimal('Total', 18, 3)->default(12.500);
+        });
+
+        $notifications = DB::table('Conx_Notifications_T')
+            ->where('type', 'App\\Notifications\\NewOrder')
+            ->where('notifiable_type', 'App\\Models\\Admin')
+            ->orderBy('notifiable_id');
+        $this->assertSame(0, $notifications->count());
+
+        $payload = $this->signedCallback();
+        $first = $this->processor->processBrowserCallback($payload, 77);
+        $this->assertTrue($first['became_paid']);
+        $rows = $notifications->get();
+        $this->assertSame([2, 3], $rows->pluck('notifiable_id')->all());
+        foreach ($rows as $row) {
+            $data = json_decode($row->data, true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame('New Paid Order Has Been Created', $data['title']);
+            $this->assertSame(10, $data['order_id']);
+        }
+
+        $replay = $this->processor->processBrowserCallback($payload, 77);
+        $this->assertFalse($replay['became_paid']);
+        $this->assertSame($rows->pluck('id')->all(), $notifications->pluck('id')->all());
     }
 
     public function test_duplicate_callback_is_idempotent(): void
@@ -387,7 +434,7 @@ class AmwalPaymentProcessorTest extends TestCase
             content: $json,
         );
 
-        $response = (new AmwalNotificationController())($request);
+        $response = (new AmwalNotificationController)($request);
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame(['message' => 'success', 'success' => true], $response->getData(true));
@@ -419,7 +466,7 @@ class AmwalPaymentProcessorTest extends TestCase
      * errorCallback. The signed fields are nested; responseCode remains on the
      * APG wrapper.
      *
-     * @param array<string, mixed> $callback
+     * @param  array<string, mixed>  $callback
      * @return array<string, mixed>
      */
     private function gatewayResponse(array $callback): array

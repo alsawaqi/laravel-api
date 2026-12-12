@@ -7,6 +7,7 @@ use App\Events\OrderPlaced;
 use App\Helpers\CodeGenerator;
 use App\Mail\NewOrderEmail;
 use App\Models\ConxDatabaseNotification;
+use App\Services\Notifications\AdminOrderNotificationService;
 use App\Services\Notifications\CustomerNotificationService;
 use App\Support\Notifications\CustomerNotificationPayload;
 use Illuminate\Database\QueryException;
@@ -667,24 +668,7 @@ final class AmwalPaymentProcessor
         }
 
         if (Schema::hasTable('Conx_Notifications_T')) {
-            try {
-                ConxDatabaseNotification::create([
-                    'type' => 'App\\Notifications\\NewOrder',
-                    'notifiable_type' => 'App\\Models\\Admin',
-                    'notifiable_id' => 1,
-                    'data' => [
-                        'title' => 'New Paid Order Has Been Created',
-                        'message' => 'Payment is confirmed for order '.$order->Order_Code.'.',
-                        'order_id' => $orderId,
-                        'url' => '/orders/'.$orderId,
-                    ],
-                ]);
-            } catch (\Throwable $exception) {
-                Log::error('Failed to create paid-order admin notification.', [
-                    'order_id' => $orderId,
-                    'error' => $exception->getMessage(),
-                ]);
-            }
+            app(AdminOrderNotificationService::class)->notify($orderId, (string) $order->Order_Code, paid: true);
 
             try {
                 $customerUserId = Schema::hasColumn('Customers_Master_T', 'User_Id')
@@ -720,9 +704,14 @@ final class AmwalPaymentProcessor
                 'message' => 'Order '.$order->Order_Code.' has been paid.',
                 'order_id' => $orderId,
             ]));
+        } catch (\Throwable $error) {
+            Log::warning('Paid order refresh broadcast failed.', ['order_id' => $orderId, 'error_type' => $error::class]);
+        }
+
+        try {
             Mail::to('buzz644@yahoo.com')->queue(new NewOrderEmail((string) $order->Order_Code));
         } catch (\Throwable $exception) {
-            Log::error('Paid-order events or email failed.', [
+            Log::error('Paid order email failed.', [
                 'order_id' => $orderId,
                 'error' => $exception->getMessage(),
             ]);

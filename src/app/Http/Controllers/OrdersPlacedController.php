@@ -34,6 +34,7 @@ use App\Services\Checkout\ShippingQuoteSelection;
 use App\Services\Checkout\LoyaltyEarningPolicy;
 use App\Services\Checkout\LoyaltyRedemptionCalculator;
 use App\Services\ProductDiscountService;
+use App\Services\Notifications\AdminOrderNotificationService;
 use App\Services\Notifications\CustomerNotificationService;
 use App\Support\Notifications\CustomerNotificationPayload;
 use App\Support\Pricing\BulkPriceResolver;
@@ -777,26 +778,6 @@ class OrdersPlacedController extends Controller
             // silent until the signed AmwalPay success path settles it.
             if (!$deferCardSettlement) {
                 try {
-                    ConxDatabaseNotification::create([
-                        'type'            => 'App\\Notifications\\NewOrder',
-                        'notifiable_type' => 'App\\Models\\Admin',
-                        'notifiable_id'   => 1,
-                        'data'            => [
-                            'title'    => 'New Order Has Been Created',
-                            'message'  => 'Order ' . $orderCode . ' has been created.',
-                            'order_id' => $orderId,
-                            'url'      => '/orders/' . $orderId,
-                        ],
-                    ]);
-                } catch (\Throwable $notifyException) {
-                    Log::error('Failed to create admin notification', [
-                        'order_id'  => $orderId,
-                        'error'     => $notifyException->getMessage(),
-                        'exception' => $notifyException,
-                    ]);
-                }
-
-                try {
                     app(CustomerNotificationService::class)->notifyUser(
                         (int) Auth::id(),
                         'customer.order_update',
@@ -1132,6 +1113,8 @@ class OrdersPlacedController extends Controller
             DB::commit();
 
             if (!$deferCardSettlement) {
+                app(AdminOrderNotificationService::class)->notify((int) $orderId, $orderCode);
+
                 try {
                     event(new OrderPlaced($orderId, $orderCode, (float) $grandTotal));
 
@@ -1140,11 +1123,15 @@ class OrdersPlacedController extends Controller
                         'message'  => 'Order ' . $orderCode . ' has been placed.',
                         'order_id' => $orderId,
                     ]));
+                } catch (\Throwable $error) {
+                    Log::warning('Order refresh broadcast failed.', ['order_id' => $orderId, 'error_type' => $error::class]);
+                }
 
+                try {
                     $to = 'buzz644@yahoo.com';
                     Mail::to($to)->queue(new NewOrderEmail($orderCode));
                 } catch (\Throwable $e) {
-                    Log::error('Pusher/Mail failed', [
+                    Log::error('New order email failed', [
                         'order_id' => $orderId,
                         'error'    => $e->getMessage(),
                     ]);
