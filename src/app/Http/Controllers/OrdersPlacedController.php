@@ -6,11 +6,9 @@ use App\Services\VendorOffers;
 
 use App\Models\User;
 use App\Models\Products;
-use App\Events\OrderPlaced;
 use App\Models\OrdersPlacedVendors;
 use App\Mail\NewOrderEmail;
 use Illuminate\Support\Str;
-use App\Events\OrderCreated;
 use App\Models\OrdersPlaced;
 use App\Models\CustomerCart;
 use Illuminate\Http\Request;
@@ -40,7 +38,6 @@ use App\Support\Notifications\CustomerNotificationPayload;
 use App\Support\Pricing\BulkPriceResolver;
 use App\Support\Vendors\VendorCommissionCalculator;
 use App\Models\ConxDatabaseNotification;
-use App\Notifications\NewOrderNotification;
 use InvalidArgumentException;
 
 class OrdersPlacedController extends Controller
@@ -1114,18 +1111,6 @@ class OrdersPlacedController extends Controller
 
             if (!$deferCardSettlement) {
                 app(AdminOrderNotificationService::class)->notify((int) $orderId, $orderCode);
-
-                try {
-                    event(new OrderPlaced($orderId, $orderCode, (float) $grandTotal));
-
-                    event(new OrderCreated($orderId, [
-                        'title'    => 'New Order Placed',
-                        'message'  => 'Order ' . $orderCode . ' has been placed.',
-                        'order_id' => $orderId,
-                    ]));
-                } catch (\Throwable $error) {
-                    Log::warning('Order refresh broadcast failed.', ['order_id' => $orderId, 'error_type' => $error::class]);
-                }
 
                 try {
                     $to = 'buzz644@yahoo.com';

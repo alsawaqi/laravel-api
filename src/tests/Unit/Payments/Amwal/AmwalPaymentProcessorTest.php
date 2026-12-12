@@ -2,17 +2,13 @@
 
 namespace Tests\Unit\Payments\Amwal;
 
-use App\Events\OrderCreated;
-use App\Events\OrderPlaced;
 use App\Http\Controllers\AmwalNotificationController;
-use App\Services\BeamsClient;
 use App\Services\Payments\Amwal\AmwalPaymentException;
 use App\Services\Payments\Amwal\AmwalPaymentProcessor;
 use App\Services\Payments\Amwal\AmwalSecureHash;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
@@ -141,9 +137,7 @@ class AmwalPaymentProcessorTest extends TestCase
 
     public function test_first_paid_callback_notifies_each_eligible_admin_once_even_when_replayed(): void
     {
-        Event::fake([OrderPlaced::class, OrderCreated::class]);
         Mail::fake();
-        $this->spy(BeamsClient::class);
         $this->createNotificationsSchema();
         $this->createOrderAudience();
         // The paid-order path also reads the vendor sale before alerting admins.

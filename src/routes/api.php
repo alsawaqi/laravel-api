@@ -2,7 +2,6 @@
 
 use Carbon\Carbon;
 use App\Models\User;
-use App\Events\OrderCreated;
 use Illuminate\Http\Request;
 use App\Models\CustomersMaster;
 use Tymon\JWTAuth\Facades\JWTAuth;
@@ -12,18 +11,14 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\GeoController;
 use App\Http\Controllers\VatController;
-use App\Events\AdminNotificationCreated;
-use App\Models\ConxDatabaseNotification;
 use App\Http\Controllers\RegionController;
 use App\Http\Middleware\ForceJwtFromCookie;
-use App\Notifications\NewOrderNotification;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\DistrictController;
 use App\Http\Controllers\LoyalityController;
 use App\Http\Controllers\ProductsController;
 use App\Http\Controllers\FavoritesController;
 use App\Http\Controllers\LocationsController;
-use App\Services\NotificationBroadcastService;
 use App\Http\Controllers\PolicyPageController;
 use App\Http\Controllers\CustomerCartController;
 use App\Http\Controllers\OrdersPlacedController;
@@ -45,54 +40,6 @@ use App\Http\Controllers\ProductsSubSubDepartmentController;
 use App\Http\Controllers\ProductSpecificationValueController;
 use App\Http\Controllers\UiSlidersController;
 use App\Http\Controllers\TitlesController;
-
-if (app()->environment(['local', 'testing'])) {
-       Route::prefix('_dev')->middleware('throttle:5,1')->group(function () {
-              Route::get('/test-user-broadcast', function () {
-                     $order = ['id' => 101, 'item' => 'Sample Product', 'amount' => 49.99];
-
-                     $notification = ConxDatabaseNotification::create([
-                            'type' => 'order_created',
-                            'notifiable_type' => 'admin',
-                            'notifiable_id' => 1,
-                            'data' => [
-                                   'message' => 'New order created',
-                                   'order_id' => $order['id'],
-                                   'user_name' => 'Local broadcast test',
-                                   'created_at' => now()->toDateTimeString(),
-                            ],
-                     ]);
-
-                     broadcast(new OrderCreated($order, $notification));
-
-                     return response()->json([
-                            'message' => 'Order broadcast test sent.',
-                            'order' => $order,
-                     ]);
-              });
-
-              Route::get('/test-broadcast', function () {
-                     $notification = ConxDatabaseNotification::create([
-                            'type' => 'order_created',
-                            'notifiable_type' => 'admin',
-                            'notifiable_id' => 1,
-                            'data' => [
-                                   'order_id' => 123,
-                                   'customer_name' => 'From USER API',
-                                   'total' => 99,
-                                   'message' => 'Local admin notification broadcast test',
-                            ],
-                     ]);
-
-                     $sent = app(NotificationBroadcastService::class)->sendToAdmin($notification);
-
-                     return response()->json([
-                            'success' => $sent,
-                            'notification_id' => $notification->id,
-                     ]);
-              });
-       });
-}
 
 Route::get('/policies', [PolicyPageController::class, 'index']);
 Route::get('/policies/{slug}', [PolicyPageController::class, 'show']);

@@ -2,8 +2,6 @@
 
 namespace App\Services\Payments\Amwal;
 
-use App\Events\OrderCreated;
-use App\Events\OrderPlaced;
 use App\Helpers\CodeGenerator;
 use App\Mail\NewOrderEmail;
 use App\Models\ConxDatabaseNotification;
@@ -695,17 +693,6 @@ final class AmwalPaymentProcessor
                     'error' => $exception->getMessage(),
                 ]);
             }
-        }
-
-        try {
-            event(new OrderPlaced($orderId, (string) $order->Order_Code, (float) $order->Total_Price));
-            event(new OrderCreated($orderId, [
-                'title' => 'New Order Placed',
-                'message' => 'Order '.$order->Order_Code.' has been paid.',
-                'order_id' => $orderId,
-            ]));
-        } catch (\Throwable $error) {
-            Log::warning('Paid order refresh broadcast failed.', ['order_id' => $orderId, 'error_type' => $error::class]);
         }
 
         try {

@@ -2,34 +2,40 @@
 
 namespace App\Notifications;
 
-use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
+use Ramsey\Uuid\Uuid;
 
 class NewOrderNotification extends Notification
 {
-    //use Queueable;
-
-   public array $orderData;
-
-    public function __construct(array $orderData)
-    {
-        $this->orderData = $orderData;
+    public function __construct(
+        int $adminId,
+        private readonly int $orderId,
+        private readonly string $orderCode,
+        private readonly bool $paid,
+    ) {
+        // Keep IDs compatible with previous alerts so replay never resets a read inbox.
+        $this->id = Uuid::uuid5(Uuid::NAMESPACE_URL, "avinaq:new-order:$orderId:admin:$adminId")->toString();
     }
 
-    // Store in database
-    public function via($notifiable)
+    public function via(object $notifiable): array
     {
         return ['database'];
     }
 
-    // What gets stored in the 'data' column
-    public function toArray($notifiable)
+    public function databaseType(object $notifiable): string
     {
+        return 'App\Notifications\NewOrder';
+    }
+
+    public function toDatabase(object $notifiable): array
+    {
+        $url = $notifiable->can_view_placed ? '/admin/orders/' : '/admin/orders/completed/';
+
         return [
-            'order_id' => $this->orderData['id'],
-            'customer_name' => $this->orderData['customer_name'],
-            'total' => $this->orderData['total'],
-            'message' => "New order #{$this->orderData['id']} from {$this->orderData['customer_name']}",
+            'title' => $this->paid ? 'New Paid Order Has Been Created' : 'New Order Has Been Created',
+            'message' => $this->paid ? "Payment is confirmed for order $this->orderCode." : "Order $this->orderCode has been created.",
+            'order_id' => $this->orderId,
+            'url' => $url.$this->orderId,
         ];
     }
 }
