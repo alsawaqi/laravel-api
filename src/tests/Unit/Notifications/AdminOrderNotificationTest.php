@@ -4,7 +4,9 @@ namespace Tests\Unit\Notifications;
 
 use App\Notifications\NewOrderNotification;
 use App\Services\Notifications\AdminOrderNotificationService;
+use Illuminate\Broadcasting\Broadcasters\NullBroadcaster;
 use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
@@ -72,6 +74,12 @@ class AdminOrderNotificationTest extends TestCase
         DB::statement('DROP TABLE Security_Permissions_T');
         $this->alerts->notify(91, 'ORDER-91');
         $this->assertSame(0, DB::table('Conx_Notifications_T')->count());
+    }
+
+    public function test_framework_defaults_cannot_reactivate_the_retired_broadcaster(): void
+    {
+        $this->assertSame(['driver' => 'null'], config('broadcasting.connections.pusher'));
+        $this->assertInstanceOf(NullBroadcaster::class, Broadcast::connection('pusher'));
     }
 
     public function test_paid_order_uses_only_the_database_channel(): void

@@ -35,7 +35,7 @@ return [
             'key' => env('REVERB_APP_KEY'),
             'secret' => env('REVERB_APP_SECRET'),
             'app_id' => env('REVERB_APP_ID'),
-             'options' => [
+            'options' => [
                 'host' => env('REVERB_HOST', '0.0.0.0'),
                 'port' => env('REVERB_PORT', 8080),
                 'scheme' => env('REVERB_SCHEME', 'http'),
@@ -44,6 +44,9 @@ return [
                 // Guzzle client options: https://docs.guzzlephp.org/en/stable/request-options.html
             ],
         ],
+
+        // Laravel merges its own connections here. Keep legacy clients and stale settings offline.
+        'pusher' => ['driver' => 'null'],
 
         'ably' => [
             'driver' => 'ably',
